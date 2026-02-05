@@ -1,0 +1,23 @@
+version: '3.9'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: next-lms
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:/app/prisma/dev.db
+      - AUTH_SECRET=super-secret-key-change-in-production
+      - AUTH_TRUST_HOST=true
+      - NEXTAUTH_URL=http://localhost:3000
+    volumes:
+      # Persist the SQLite database
+      - ./prisma:/app/prisma
+      # Persist uploaded files
+      - ./public/uploads:/app/public/uploads
+    # In production, you might want to run migrations on startup:
+    # command: sh -c "npx prisma migrate deploy && node server.js"

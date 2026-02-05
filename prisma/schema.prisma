@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("user") // "admin" | "user"
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  enrollments   Enrollment[]
+  progress      LessonProgress[]
+  completedObjectives ObjectiveProgress[]
+  posts         CommunityPost[]
+  postEdits     CommunityPostEdit[]
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  price       Int      @default(0)
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  chapters    Chapter[]
+  enrollments Enrollment[]
+  topics      CommunityTopic[]
+  videos      Video[]
+}
+
+model Video {
+  id          String   @id @default(cuid())
+  title       String
+  url         String   // Local path or external URL
+  duration    Int?     // Seconds
+  isFree      Boolean  @default(false)
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  
+  lessons     Lesson[]
+}
+
+model Chapter {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  orderIndex  Int      @default(0)
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+  createdAt   DateTime @default(now())
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  orderIndex  Int      @default(0)
+  isFree      Boolean  @default(false)
+  chapterId   String
+  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  
+  videoId     String?
+  video       Video?   @relation(fields: [videoId], references: [id])
+  
+  objectives  LearningObjective[]
+  progress    LessonProgress[]
+  
+  createdAt   DateTime @default(now())
+}
+
+model LearningObjective {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  orderIndex  Int      @default(0)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  
+  completers  ObjectiveProgress[]
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  isCompleted Boolean  @default(false)
+  lastPosition Int     @default(0) // Seconds viewed
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([userId, lessonId])
+}
+
+model ObjectiveProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  objectiveId String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  objective   LearningObjective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, objectiveId])
+}
+
+// Community Features
+model CommunityTopic {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  courseId    String?
+  course      Course?  @relation(fields: [courseId], references: [id])
+  pinned      Boolean  @default(false)
+  locked      Boolean  @default(false)
+  posts       CommunityPost[]
+  createdAt   DateTime @default(now())
+}
+
+model CommunityPost {
+  id          String   @id @default(cuid())
+  content     String
+  topicId     String
+  topic       CommunityTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId    String?
+  parent      CommunityPost? @relation("Thread", fields: [parentId], references: [id])
+  replies     CommunityPost[] @relation("Thread")
+  
+  edits       CommunityPostEdit[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CommunityPostEdit {
+  id        String   @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  editorId  String
+  editor    User     @relation(fields: [editorId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+}
